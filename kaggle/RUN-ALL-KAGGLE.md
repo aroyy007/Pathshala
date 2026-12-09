@@ -249,6 +249,8 @@ Run this only after Cell 14 reports 1,186 checkpoints. This is the only embeddin
 
 Successful indexing ends with `READY: /kaggle/working/pathshala-indexes.zip`.
 
+If you already have OCR checkpoints from an older archive, do not rerun OCR just to repair chunk corruption. Copy the current `build_indexes.py` into `/kaggle/working`, restore all checkpoint directories, and run the same index command with the current builder. Its pipeline version is `kaggle-paddle-vl-clean-sentence-overlap-v3`, so the repaired indexes receive new version IDs.
+
 ## Cell 16 — validate and download the final archive
 
 ```python

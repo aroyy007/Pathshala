@@ -21,6 +21,7 @@ import tempfile
 import time
 import unicodedata
 import zipfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -41,10 +42,17 @@ BOOK_GROUPS = {
 }
 MODEL_ID = "Qwen/Qwen3-Embedding-0.6B"
 PADDLE_OCR_VERSION = "v1.6"
-PIPELINE_VERSION = "kaggle-paddle-vl-tesseract-page-sentence-v2"
+PIPELINE_VERSION = "kaggle-paddle-vl-clean-sentence-overlap-v3"
 INPUT_ROOT = Path("/kaggle/input")
 WORK_ROOT = Path("/kaggle/working/pathshala-build")
 OUTPUT_ROOT = Path("/kaggle/working/pathshala-indexes")
+OCR_ARCHIVE = Path("/kaggle/working/pathshala-ocr-checkpoints.zip")
+# Monotonic deadline for starting new OCR pages (None = unlimited). Set by --time-budget-minutes.
+DEADLINE: float | None = None
+
+
+class TimeBudgetExceeded(RuntimeError):
+    """Raised when the OCR time budget is spent; completed pages stay checkpointed."""
 
 
 @dataclass(frozen=True)
@@ -125,8 +133,52 @@ def normalize(text: str) -> str:
     return text.strip()
 
 
+LATEX_BLOCK = re.compile(r"\$\$.*?\$\$|\\\[.*?\\\]|\\begin\{[^}]+\}.*?\\end\{[^}]+\}", re.S)
+FOREIGN_SCRIPT = re.compile(
+    r"[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0c80-\u0cff"
+    r"\u0d00-\u0d7f\u0e00-\u0e7f\u0f00-\u0fff\u1100-\u11ff"
+    r"\u1200-\u137f\u3040-\u30ff\u3400-\u9fff\U0001f000-\U0001ffff]"
+)
+
+
+def clean_chunk_text(text: str) -> str:
+    """Remove OCR formatting/script artifacts before retrieval indexing.
+
+    The page checkpoint remains unchanged for audit/re-OCR. This clean view
+    prevents Paddle's table markup and stray foreign glyphs from entering the
+    semantic index while preserving Bengali, ASCII, punctuation and digits.
+    """
+    text = LATEX_BLOCK.sub(" ", text)
+    text = text.replace("�", "")
+    text = FOREIGN_SCRIPT.sub(" ", text)
+    lines = []
+    for line in text.splitlines():
+        line = normalize(line)
+        if not line:
+            continue
+        words = line.split()
+        if len(words) >= 4 and len(set(words)) == 1:
+            continue
+        lines.append(line)
+    return normalize("\n".join(lines))
+
+
 def bengali_chars(text: str) -> int:
     return sum("\u0980" <= char <= "\u09ff" for char in text)
+
+
+def quality_flags(text: str) -> list[str]:
+    flags = []
+    if "�" in text:
+        flags.append("replacement_character")
+    if len(FOREIGN_SCRIPT.findall(text)) >= 100:
+        flags.append("heavy_foreign_script")
+    if LATEX_BLOCK.search(text):
+        flags.append("latex_or_table_markup")
+    lines = [normalize(line) for line in text.splitlines() if normalize(line)]
+    if any(len(line.split()) >= 4 and len(set(line.split())) == 1 for line in lines):
+        flags.append("repeated_token_line")
+    return flags
 
 
 def sha256_file(path: Path) -> str:
@@ -197,6 +249,8 @@ def ocr_page(
             f"Missing valid PaddleOCR checkpoint for {pdf_path.name} page {page_index + 1}. "
             "Run --stage ocr first."
         )
+    if DEADLINE is not None and time.monotonic() > DEADLINE:
+        raise TimeBudgetExceeded(f"{pdf_path.name} page {page_index + 1}")
 
     raw_text = native_page_text(pdf_path, page_index)
     text = raw_text
@@ -255,6 +309,7 @@ def ocr_page(
             }
             for name, value in candidates.items()
         },
+        "quality_flags": quality_flags(text),
         "tesseract": tesseract_version,
     }
     temporary = checkpoint.with_suffix(".tmp")
@@ -271,6 +326,7 @@ def extract_book(
     primary_ocr,
     cache_only: bool = False,
 ) -> tuple[str, list[dict]]:
+    started = time.monotonic()
     source_hash = sha256_file(pdf_path)
     cache = WORK_ROOT / "ocr" / book_id
     cache.mkdir(parents=True, exist_ok=True)
@@ -300,6 +356,12 @@ def extract_book(
             )
         )
     pages.sort(key=lambda item: item["page"])
+    methods = Counter(page["method"] for page in pages)
+    review = sum(page["status"] != "ok" for page in pages)
+    print(
+        f"{book_id}: {len(pages)} pages in {(time.monotonic() - started) / 60:.1f} min "
+        f"(cached pages included); methods={dict(methods)}; review={review}"
+    )
     return source_hash, pages
 
 
@@ -315,30 +377,40 @@ def chunk_pages(
     for page in pages:
         if page["status"] != "ok":
             continue
+        cleaned = clean_chunk_text(page["text"])
         units = [
             value.strip()
-            for value in re.split(r"(?<=[।!?])\s+|\n\s*\n", page["text"])
+            for value in re.split(r"(?<=[।!?])\s+|\n\s*\n", cleaned)
             if value.strip()
         ]
-        window: list[int] = []
+        window: list[tuple[str, list[int]]] = []
         window_index = 0
         for unit in units:
             unit_ids = tokenizer.encode(unit, add_special_tokens=False)
-            if window and len(window) + len(unit_ids) > settings.max_tokens:
-                decoded = normalize(tokenizer.decode(window, skip_special_tokens=True))
+            if window and sum(len(ids) for _, ids in window) + len(unit_ids) > settings.max_tokens:
+                decoded = normalize(" ".join(text for text, _ in window))
                 add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
                 window_index += 1
-                window = window[-settings.overlap_tokens :]
+                overlap: list[tuple[str, list[int]]] = []
+                overlap_size = 0
+                for item in reversed(window):
+                    if overlap_size + len(item[1]) > settings.overlap_tokens:
+                        break
+                    overlap.insert(0, item)
+                    overlap_size += len(item[1])
+                window = overlap
             for start in range(0, len(unit_ids), settings.max_tokens):
                 part = unit_ids[start : start + settings.max_tokens]
-                if window and len(window) + len(part) > settings.max_tokens:
-                    decoded = normalize(tokenizer.decode(window, skip_special_tokens=True))
+                if window and sum(len(ids) for _, ids in window) + len(part) > settings.max_tokens:
+                    decoded = normalize(" ".join(text for text, _ in window))
                     add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
                     window_index += 1
-                    window = window[-settings.overlap_tokens :]
-                window.extend(part)
+                    window = []
+                part_text = clean_chunk_text(tokenizer.decode(part, skip_special_tokens=True))
+                if part_text:
+                    window.append((part_text, part))
         if window:
-            decoded = normalize(tokenizer.decode(window, skip_special_tokens=True))
+            decoded = normalize(" ".join(text for text, _ in window))
             add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
     return chunks
 
@@ -420,6 +492,22 @@ def write_index(book_id, pdf_path, source_hash, pages, chunks, vectors, settings
     return manifest
 
 
+def package_ocr(book_ids: list[str], archive: Path = OCR_ARCHIVE) -> int:
+    """Zip page checkpoints so a finished or interrupted OCR stage can be resumed later.
+
+    Entries are ``{book_id}/{page}.json``, which unpack directly into WORK_ROOT/ocr.
+    """
+    count = 0
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for book_id in book_ids:
+            for path in sorted((WORK_ROOT / "ocr" / book_id).glob("*.json")):
+                bundle.write(path, f"{book_id}/{path.name}")
+                count += 1
+    print(f"OCR checkpoints saved: {archive} ({count} pages, {archive.stat().st_size / 1024**2:.1f} MB)")
+    return count
+
+
 def package_output(manifests: list[dict]):
     merged = {}
     for manifest in manifests:
@@ -459,12 +547,22 @@ def main():
         default="paddle-vl",
     )
     parser.add_argument(
+        "--time-budget-minutes",
+        type=int,
+        default=0,
+        help="Stop starting new OCR pages after this many minutes, save checkpoints and exit "
+        "with code 75 so a later session can resume. 0 disables the limit.",
+    )
+    parser.add_argument(
         "--stage",
         choices=["all", "ocr", "index"],
         default="all",
         help="Use ocr and index separately when Paddle and PyTorch need isolated environments",
     )
     args = parser.parse_args()
+    global DEADLINE
+    if args.time_budget_minutes > 0 and args.stage != "index":
+        DEADLINE = time.monotonic() + args.time_budget_minutes * 60
     workers = 1 if args.ocr_engine == "paddle-vl" else max(1, min(args.ocr_workers, 4))
     settings = Settings(
         dpi=args.dpi,
@@ -494,14 +592,23 @@ def main():
     )
     extracted = []
     for book_id in selected:
-        source_hash, pages = extract_book(
-            book_id,
-            pdfs[book_id],
-            settings,
-            tesseract_version,
-            primary_ocr,
-            cache_only=args.stage == "index",
-        )
+        try:
+            source_hash, pages = extract_book(
+                book_id,
+                pdfs[book_id],
+                settings,
+                tesseract_version,
+                primary_ocr,
+                cache_only=args.stage == "index",
+            )
+        except TimeBudgetExceeded as exc:
+            done = package_ocr(selected_ids)
+            print(
+                f"\nTIME_BUDGET_REACHED at {exc}. {done} page checkpoints are saved. "
+                f"Download {OCR_ARCHIVE.name}, attach it as input to the next session, "
+                "restore it into pathshala-build/ocr and rerun the same command."
+            )
+            raise SystemExit(75) from exc
         usable = sum(page["status"] == "ok" for page in pages)
         if usable < max(1, int(len(pages) * 0.5)):
             raise RuntimeError(f"{book_id}: only {usable}/{len(pages)} usable pages")
@@ -511,6 +618,7 @@ def main():
     if args.stage == "ocr":
         total = sum(len(pages) for _, _, pages in extracted)
         print(f"OCR_READY: {total} page checkpoints under {WORK_ROOT / 'ocr'}")
+        package_ocr(selected_ids)
         return
 
     import torch

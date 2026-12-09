@@ -166,4 +166,5 @@ web=ROOT/'apps/web/dist'
 if web.exists():
  app.mount('/assets',StaticFiles(directory=web/'assets'),name='assets')
  @app.get('/')
+ @app.get('/study')
  def frontend(): return FileResponse(web/'index.html')

@@ -11,6 +11,18 @@ The two ready-to-run notebooks are the recommended path when Kaggle session time
 
 The corpus has 1,186 PDF pages. OCR is the long stage and uses the GPU-backed PaddleOCR process plus CPU rendering; Qwen embedding uses the GPU. A first run can exceed a Kaggle session limit, especially when the PaddleOCR model must be downloaded. The pipeline checkpoints every OCR page, so the four books should be run as separate resumable jobs when a single session is not long enough.
 
+## Time budget and resuming
+
+Kaggle limits both a single session and your weekly GPU quota, and `/kaggle/working` is lost when an interactive session ends unless you save a version. Published limits are not consistent across sources (9 h vs 12 h per GPU session; weekly quota around 30 h), so check the quota shown on your account before starting.
+
+OCR is the only long stage and its speed on a T4 has **not been measured for this corpus**. Both notebooks therefore:
+
+- pass `--time-budget-minutes` (`OCR_BUDGET_MIN`, default 450). When the budget is spent the builder stops starting new pages, writes `/kaggle/working/pathshala-ocr-checkpoints.zip`, and exits with code 75.
+- always write that checkpoint zip at the end of the OCR stage too, so HSC pages are saved before embedding starts.
+- start with an optional restore cell: attach the earlier `pathshala-ocr-checkpoints.zip` as a notebook input and rerun, and OCR continues from the last completed page.
+
+Read the per-book line the builder prints after OCR (`pages in N min; methods={...}`) to measure real minutes per page, then size `OCR_BUDGET_MIN` and the SSC/HSC split from that. For long runs prefer **Save Version → Save & Run All**, which keeps running without the browser open and persists the outputs.
+
 ## Prepare the Kaggle notebook
 
 1. Create a private Kaggle dataset containing these exact filenames:
@@ -39,6 +51,8 @@ Replace `REPOSITORY_DATASET` with the attached repository dataset directory show
 ```
 
 For a T4 GPU, start with batch size 32. Reduce it to 16 or 8 after a CUDA out-of-memory error. Increasing OCR workers above the Kaggle CPU allocation usually makes the run slower.
+
+The current builder uses clean sentence overlap (`kaggle-paddle-vl-clean-sentence-overlap-v3`). To repair an archive produced by an older builder, keep the existing OCR checkpoint directories, replace `build_indexes.py` with the current version, and rerun only the index stage for the relevant group. This reuses OCR and regenerates chunks/vectors with a new immutable pipeline version.
 
 ## Download and import
 
