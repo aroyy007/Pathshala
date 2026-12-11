@@ -535,7 +535,7 @@ Estimated assessment-quality effort: **5.5–11 developer days**, plus reviewer 
 ### Proposed application structure
 
 ```text
-apps/web/                    React student UI
+frontend/                    React student UI
 src/eduapp/api/               routes, schemas, ownership
 src/eduapp/ingestion/         extraction, OCR, normalization, chunking
 src/eduapp/retrieval/         dense, BM25, fusion, reranking

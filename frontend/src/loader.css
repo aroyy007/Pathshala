@@ -1,0 +1,28 @@
+html.is-loading { overflow: hidden; }
+.loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; color: #fff; font-family: 'Geist Variable', system-ui, sans-serif; overflow: hidden; }
+.loader-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(14, 1fr); grid-template-rows: repeat(9, 1fr); }
+/* each block tints from deep sky (top) to light sky (bottom); +1px overlap hides seams */
+.loader-cells i { margin: -.5px; background: color-mix(in srgb, #1679dc calc((1 - var(--tone)) * 100%), #64baf3); transition: opacity .28s steps(3), transform .4s cubic-bezier(.5, 0, .8, .4); }
+.loader.exit .loader-cells i { opacity: 0; transform: scale(.4); }
+.loader-clouds i { position: absolute; height: 34px; background: #ffffffb3; clip-path: polygon(0 100%, 0 60%, 10% 60%, 10% 40%, 25% 40%, 25% 20%, 55% 20%, 55% 0, 75% 0, 75% 30%, 90% 30%, 90% 60%, 100% 60%, 100% 100%); animation: loader-drift linear infinite; }
+.loader-clouds i:nth-child(1) { width: 170px; top: 16%; left: -200px; animation-duration: 22s; }
+.loader-clouds i:nth-child(2) { width: 120px; top: 64%; left: -150px; animation-duration: 30s; animation-delay: -12s; opacity: .7; }
+.loader-clouds i:nth-child(3) { width: 90px; top: 38%; left: -120px; animation-duration: 26s; animation-delay: -20s; opacity: .55; }
+.loader.exit .loader-clouds { opacity: 0; transition: opacity .3s; }
+@keyframes loader-drift { to { transform: translateX(calc(100vw + 400px)); } }
+.loader-center { position: relative; z-index: 2; display: grid; justify-items: center; gap: 14px; transition: opacity .35s, transform .5s cubic-bezier(.4, 0, 1, 1); animation: loader-pop .7s cubic-bezier(.2, .8, .2, 1) both; }
+.loader.exit .loader-center { opacity: 0; transform: translateY(-18px) scale(.96); }
+@keyframes loader-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+.loader-canvas { width: clamp(288px, 40vw, 396px); aspect-ratio: 72 / 44; image-rendering: pixelated; filter: drop-shadow(0 12px 18px #0a3d7040); }
+.loader-word { display: flex; align-items: baseline; gap: 12px; }
+.loader-brand { font: 400 clamp(32px, 5vw, 44px) / 1 'Instrument Serif', Georgia, serif; letter-spacing: -.01em; }
+.loader-bn { font: 500 15px 'Jashir Abhyuday', 'Noto Sans Bengali', sans-serif; opacity: .8; }
+.loader-bar { display: flex; gap: 4px; padding: 5px; background: #0f5aa05c; box-shadow: 0 0 0 1px #ffffff40 inset; border-radius: 4px; }
+.loader-bar i { width: 15px; height: 10px; background: #ffffff2e; transition: background .15s steps(2); }
+.loader-bar i.on { background: #f9f8f4; box-shadow: 0 0 8px #ffffff80; }
+.loader-pct { margin: -4px 0 0; font: 500 12px 'Geist Variable', monospace; letter-spacing: .12em; opacity: .85; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .loader-bar i { width: 11px; } }
+@media (prefers-reduced-motion: reduce) {
+  .loader-clouds, .loader-center { animation: none !important; }
+  .loader-cells i, .loader-center { transition: opacity .2s !important; transform: none !important; }
+}

@@ -9,7 +9,7 @@ Read [CONTEXT.md](../CONTEXT.md), [ARCHITECTURE.md](ARCHITECTURE.md), and the re
 ```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements.lock
-pnpm --dir apps/web install --frozen-lockfile
+pnpm --dir frontend install --frozen-lockfile
 cp .env.example .env
 ```
 

@@ -1,0 +1,24 @@
+[project]
+name = "pathshala"
+version = "0.1.0"
+description = "Grounded study assistant for SSC/HSC Bangla textbooks"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "backend"]
+testpaths = ["backend/tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+extend-exclude = ["frontend", "data", "docs", ".venv", "kaggle"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eduapp"]
+
+[tool.ruff.format]
+quote-style = "single"

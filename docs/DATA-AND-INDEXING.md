@@ -33,7 +33,7 @@ Every collection has a separate source hash, page list, chunk list, vector matri
 6. Create deterministic page-scoped sentence-aware chunks with token limits and stable IDs.
 7. Encode chunks with Qwen3-Embedding-0.6B and store normalized vectors.
 8. Write the immutable manifest, quality report, active pointer, and ZIP archive.
-9. Review the required OCR sample and import through `scripts/import_kaggle_indexes.py`.
+9. Review the required OCR sample and import through `backend/scripts/import_kaggle_indexes.py`.
 
 ## Index layout
 
@@ -67,7 +67,7 @@ The accepted release gate is:
 ## Import
 
 ```bash
-.venv/bin/python scripts/import_kaggle_indexes.py \
+.venv/bin/python backend/scripts/import_kaggle_indexes.py \
   /absolute/path/pathshala-indexes.zip
 ```
 

@@ -47,7 +47,7 @@ Reference for local OCR setup: [Tesseract installation documentation](https://te
 
 The current workspace audit confirmed that the Python source compiles, but it did not reproduce the historical test result on the active machine: the default interpreter is Python 3.9.6 and is missing the locked runtime dependencies. The lockfile targets Python 3.12, so test verification must be repeated inside the documented virtual environment.
 
-The frontend has an existing `apps/web/dist` artifact, but a fresh `pnpm --dir apps/web build` reached Vite transformation and did not finish during the audit. Treat the previous build claim as historical until the build completes again.
+The frontend has an existing `frontend/dist` artifact, but a fresh `pnpm --dir frontend build` reached Vite transformation and did not finish during the audit. Treat the previous build claim as historical until the build completes again.
 
 No active files are present under `data/indexes/`. The four PDF sources, audit reports, and sample OCR checkpoints exist, but the Kaggle index ZIP has not yet been imported. The next implementation gate is therefore: finish the four-book OCR run, perform the accepted review sample, import the ZIP, and run retrieval evaluation before enabling textbook answers.
 

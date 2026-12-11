@@ -55,7 +55,7 @@ flowchart LR
 
 - Modify `.gitignore`, `.env.example`, `README.md`
 - Create `backend/pyproject.toml` or pinned `backend/requirements.lock`
-- Keep `apps/web/pnpm-lock.yaml`
+- Keep `frontend/pnpm-lock.yaml`
 - Add root task commands through a `Makefile` or documented scripts
 
 **Tasks:**
@@ -72,8 +72,8 @@ flowchart LR
 ```text
 python -m pip check
 python -c "import fastapi, fitz, sentence_transformers, httpx"
-pnpm --dir apps/web install --frozen-lockfile
-pnpm --dir apps/web build
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
 git check-ignore .env data/raw/ssc-2026-bangla-1.pdf
 ```
 
@@ -182,10 +182,10 @@ git check-ignore .env data/raw/ssc-2026-bangla-1.pdf
 
 **Files:**
 
-- Refactor `apps/web/src/main.tsx` into feature components
-- Refactor `apps/web/src/styles.css` into tokens and feature styles
-- Create `apps/web/src/api/`, `features/study/`, `features/library/`, `features/evidence/`, and `features/preferences/`
-- Create `apps/web/tests/`
+- Refactor `frontend/src/main.tsx` into feature components
+- Refactor `frontend/src/styles.css` into tokens and feature styles
+- Create `frontend/src/api/`, `features/study/`, `features/library/`, `features/evidence/`, and `features/preferences/`
+- Create `frontend/tests/`
 
 **Tasks:**
 

@@ -1,0 +1,13 @@
+/* EN / বাংলা switch: inherits the surrounding text colour so it works on the blue landing header and the light workspace. */
+.lang-toggle { display: inline-flex; align-items: center; padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1px currentColor inset; opacity: .9; }
+.lang-toggle button { min-width: 38px; padding: 5px 9px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: 500 12px/1.2 'Geist Variable', 'Jashir Abhyuday', 'Noto Sans Bengali', sans-serif; cursor: pointer; }
+.lang-toggle button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 24%, transparent); font-weight: 600; }
+.lang-toggle button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Bengali joins letters into one shape, so it must not be letter-spaced, and it needs a little more line height. */
+html[lang='bn'] body, html[lang='bn'] body * { letter-spacing: normal !important; }
+html[lang='bn'] body { line-height: 1.65; }
+html[lang='bn'] h1, html[lang='bn'] h2, html[lang='bn'] h3 { line-height: 1.35; }
+.landing-lang { color: #eaf5ff; }
+.topbar .lang-toggle { color: var(--muted); }
+.topbar-right { display: flex; align-items: center; gap: 10px; }

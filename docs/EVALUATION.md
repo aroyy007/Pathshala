@@ -48,7 +48,7 @@ Review a stratified sample for factual correctness, claim support, quote exactne
 Create a private JSONL file with one-based `relevant_pages` labels, then run:
 
 ```bash
-.venv/bin/python scripts/evaluate.py \
+.venv/bin/python backend/scripts/evaluate.py \
   path/to/retrieval-labels.jsonl \
   --output artifacts/retrieval-evaluation.json
 ```

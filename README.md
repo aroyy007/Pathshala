@@ -10,7 +10,7 @@ The application foundation is implemented. The four source PDFs and audit artifa
 
 The current pilot stack is:
 
-- React, TypeScript, Vite, and Bengali-safe typography in `apps/web/`.
+- React, TypeScript, Vite, and Bengali-safe typography in `frontend/`.
 - FastAPI, Pydantic, SQLite, and local session ownership in `backend/`.
 - Qwen3-Embedding-0.6B for dense embeddings, BM25 plus reciprocal-rank fusion for retrieval, and Gemini for structured answer generation.
 - PaddleOCR-VL/Tesseract fallback and Qwen embedding generation in Kaggle for the four-book corpus.
@@ -19,17 +19,18 @@ The current pilot stack is:
 
 ```text
 .
-├── apps/web/                 React/Vite study interface
-├── backend/eduapp/           FastAPI app and domain modules
+├── frontend/                 React/Vite study interface
+├── backend/eduapp/           FastAPI app: api/ chat/ retrieval/ generation/ storage/ ingestion/
 ├── backend/tests/            Backend regression tests
-├── scripts/                  Audit, OCR, ingestion, import, and evaluation CLIs
+├── backend/scripts/          Audit, OCR, ingestion, import, and evaluation CLIs
 ├── kaggle/                   GPU OCR/indexing notebook runbook and builder
 ├── docs/                     Product, architecture, API, operations, and ADRs
 ├── research/                 Reviewed skill provenance and research records
 ├── CONTEXT.md                Canonical domain vocabulary
 ├── Makefile                  Common local commands
 ├── .env.example              Names of local environment variables only
-└── pytest.ini                Test discovery configuration
+├── pyproject.toml            pytest and ruff configuration
+└── evals/                    Golden retrieval questions and evaluation notes
 ```
 
 The `data/` directory is intentionally ignored. It can contain source PDFs, OCR text, model caches, SQLite state, and private indexes.
@@ -49,7 +50,7 @@ Create the local environments and install dependencies:
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r backend/requirements.lock
-pnpm --dir apps/web install --frozen-lockfile
+pnpm --dir frontend install --frozen-lockfile
 cp .env.example .env
 ```
 
@@ -90,7 +91,7 @@ For the reliable long-running path, attach those four files as a private Kaggle 
 Keep that ZIP private: it contains source PDFs, OCR output, and embeddings. After the OCR review gate, validate and import it locally:
 
 ```bash
-.venv/bin/python scripts/import_kaggle_indexes.py \
+.venv/bin/python backend/scripts/import_kaggle_indexes.py \
   /absolute/path/pathshala-indexes.zip
 ```
 

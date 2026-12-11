@@ -34,21 +34,22 @@ flowchart LR
 
 ### Web client
 
-`apps/web/` owns navigation, collection selection, question composition, conversation rendering, evidence inspection, saved answers, feedback, and responsive accessibility behavior. It does not hold provider credentials, perform retrieval, or decide whether an answer is grounded.
+`frontend/` owns navigation, collection selection, question composition, conversation rendering, evidence inspection, saved answers, feedback, and responsive accessibility behavior. It does not hold provider credentials, perform retrieval, or decide whether an answer is grounded.
 
 ### API
 
-`backend/eduapp/app.py` owns HTTP contracts, anonymous owner-cookie assignment, request limits, session routing, concurrency guards, provider error mapping, and static frontend serving. Domain modules keep the implementation boundaries narrow:
+`backend/eduapp/app.py` is a thin application factory. The backend is layered (see [ADR 0006](adr/0006-layered-backend.md)):
 
-| Module | Responsibility |
+| Package | Responsibility |
 | --- | --- |
-| `config.py` | Environment values, data root, model IDs, and four collection metadata |
-| `store.py` | SQLite sessions, messages, saved answers, feedback, ownership, and retention |
-| `retrieval.py` | Index loading, Bengali-aware tokenization, dense encoding, BM25, Banglish variants, and RRF |
-| `generation.py` | Gemini request, structured response parsing, exact quote validation, and provider errors |
-| `ingest.py` | Local extraction, quality gating, deterministic page-scoped chunks, embeddings, and activation |
-| `ocr.py` | Local Tesseract OCR fallback |
-| `banglish.py` | Romanized Bengali detection and query expansion |
+| `config.py`, `catalog.py` | Environment values, data root, model IDs; the four collection definitions |
+| `api/` | Routers (`health`, `books`, `conversations`, `library`, `frontend`), anonymous owner cookie, origin and size guards, rate and concurrency limits, request schemas |
+| `chat/service.py` | Answer use case: follow-up resolution, Banglish expansion, retrieval, generation, response metadata |
+| `retrieval/` | Bengali-aware tokenization, embedding model, index loading, dense + BM25 + RRF, Banglish variants |
+| `generation/` | Gemini request, structured response parsing, exact quote validation, provider errors |
+| `studio/` | Lesson-level study material (quiz, flashcards, slides, report, mind map, audio): lesson map (`kaggle/lessons.json`), whole-lesson context, Gemini JSON, per-item quote check, shared cache table, Gemini TTS audio files. Pre-generate with `backend/scripts/make_studio.py` |
+| `storage/store.py` | SQLite sessions, messages, saved answers, feedback, ownership, and retention |
+| `ingestion/` | Local extraction, quality gating, deterministic page-scoped chunks, embeddings, activation, Tesseract fallback |
 
 ### Offline indexing
 

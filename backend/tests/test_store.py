@@ -1,7 +1,9 @@
 import sqlite3
 import time
+
 import pytest
-from eduapp import store
+
+from eduapp.storage import store
 
 
 @pytest.fixture(autouse=True)
@@ -48,7 +50,7 @@ def test_expiration_applies_to_saved_answers_and_mutations():
     session, result = conversation()
     store.save('alice', result['id'], True)
     with store.connection() as db:
-        db.execute('UPDATE sessions SET created=? WHERE id=?', (time.time()-86401, session['id']))
+        db.execute('UPDATE sessions SET created=? WHERE id=?', (time.time() - 86401, session['id']))
     assert store.session('alice', session['id']) is None
     assert store.message_owned('alice', result['id']) is None
     assert store.saved('alice') == []

@@ -9,16 +9,16 @@ make dev-api
 make dev-web
 ```
 
-The API serves the built frontend when `apps/web/dist` exists. In development, Vite proxies API calls to port 8000.
+The API serves the built frontend when `frontend/dist` exists. In development, Vite proxies API calls to port 8000.
 
 ## Build artifact
 
 ```bash
-pnpm --dir apps/web install --frozen-lockfile
-pnpm --dir apps/web build
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
 ```
 
-The generated `apps/web/dist/` directory is ignored and can be served by the FastAPI process or a static host. Do not commit it unless a deployment platform explicitly requires checked-in artifacts.
+The generated `frontend/dist/` directory is ignored and can be served by the FastAPI process or a static host. Do not commit it unless a deployment platform explicitly requires checked-in artifacts.
 
 ## Environment
 
@@ -28,7 +28,8 @@ Copy `.env.example` to `.env` locally. Production values belong in the deploymen
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Yes for live answers | Gemini generation credential |
 | `HUGGINGFACE_API_KEY` | Optional | Private model download credential |
-| `GEMINI_MODEL` | Yes/defaulted | Generator model identifier |
+| `GEMINI_MODEL` | Yes/defaulted | Model for study material and Banglish query expansion (default `gemini-3.5-flash-lite`) |
+| `GEMINI_CHAT_MODEL` | No | Model for live chat answers (default `gemini-3.5-flash`) |
 | `EMBEDDING_MODEL` | Yes/defaulted | Index-compatible embedding identifier |
 | `EMBEDDING_DEVICE` | Optional | `cpu` or local accelerator selection |
 | `EDUAPP_DATA_DIR` | Optional | Persistent private data root |
