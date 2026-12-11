@@ -244,7 +244,7 @@ function ExamCreative({ items }: { items: ExamItem[] }) {
     {item.parts.map(p => {
       const key = `${n}-${p.label}`;
       return <div key={key} className="exam-part">
-        <p className="bn"><strong>{p.label}.</strong> {p.question} <span className="exam-marks">{t('exam.marks', { n: p.marks })}</span></p>
+        <p className="bn"><strong>{p.label}.</strong> {p.question} <span className="exam-marks">{p.marks === 1 ? t('exam.mark1') : t('exam.marks', { n: p.marks })}</span></p>
         <button className="secondary-button" aria-expanded={!!shown[key]} onClick={() => setShown(v => ({ ...v, [key]: !v[key] }))}>{shown[key] ? t('exam.hide') : t('exam.show')}</button>
         {shown[key] && <div className="exam-answer bn"><p>{p.answer}</p><Source page={p.page} quote={p.quote} /></div>}
       </div>;

@@ -1,0 +1,38 @@
+{
+  "version": "b220618a5ba6c4324497",
+  "book_id": "ssc-2026-bangla-2",
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "source_sha256": "73f6bf339f16bc546c61a265c8b3174986c3f5ea24875185ef8e7f89bf5f4bbb",
+  "pipeline": "kaggle-paddle-vl-clean-sentence-overlap-v5",
+  "ocr_pipeline": "kaggle-paddle-vl-clean-sentence-overlap-v3",
+  "settings": {
+    "dpi": 250,
+    "ocr_workers": 1,
+    "embed_batch_size": 16,
+    "max_tokens": 350,
+    "overlap_tokens": 50,
+    "minimum_bengali_chars": 20,
+    "minimum_text_chars": 60
+  },
+  "pages": 219,
+  "usable_pages": 215,
+  "review_pages": [
+    43,
+    44,
+    46,
+    47
+  ],
+  "excluded_pages": {
+    "43": "replacement_characters_with_junk",
+    "44": "latex_or_table_markup",
+    "46": "latex_or_table_markup",
+    "47": "replacement_characters_with_junk"
+  },
+  "corrections": {
+    "word_fixes_applied": 13,
+    "overridden_pages": []
+  },
+  "chunks": 1262,
+  "dimensions": 1024,
+  "manual_review_complete": false
+}

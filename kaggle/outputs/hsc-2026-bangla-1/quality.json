@@ -1,0 +1,19 @@
+{
+  "pages": 350,
+  "usable_pages": 342,
+  "review_pages": [
+    1,
+    7,
+    8,
+    9,
+    108,
+    222,
+    223,
+    273
+  ],
+  "excluded_pages": {
+    "108": "replacement_characters_with_junk",
+    "273": "replacement_characters_with_junk"
+  },
+  "manual_review_complete": false
+}

@@ -6,10 +6,10 @@ from collections import defaultdict, deque
 
 from fastapi import HTTPException
 
-from ..config import AI_DAILY_BUDGET
+from ..config import AI_DAILY_BUDGET, IP_RATE_LIMIT_PER_MINUTE
 
 RATE_LIMIT_PER_MINUTE = 10
-IP_RATE_LIMIT_PER_MINUTE = 30  # a visitor can clear cookies to get a fresh owner id; the address still counts
+# a visitor can clear cookies to get a fresh owner id; the address still counts
 MAX_CONCURRENT_ANSWERS = 2
 
 session_locks = defaultdict(threading.Lock)

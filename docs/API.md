@@ -156,3 +156,14 @@ Clients should display the server's human-readable `detail` without exposing raw
 - Never change the meaning of a corpus version or evidence ID.
 - A changed request contract requires a new API version or an explicit migration period.
 - Trace IDs are diagnostic handles; they must never contain secrets or source text.
+
+## Study Studio
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/books/{book_id}/lessons` | Lesson map for a book: `id`, `title`, `section`, `author`, `start_page`, `end_page`. |
+| `POST /api/v1/studio/{kind}` | Study material for one lesson. `kind` is `quiz`, `flashcards`, `slides`, `report`, `mindmap`, `audio`, `exam_mcq` or `exam_creative`. Body: `{book_id, lesson_id, language: "bn"|"en"}`. Returns `{cached, material}`; every item carries `page` and a verbatim `quote`. |
+| `GET /api/v1/studio/audio/{book_id}/{lesson_id}/{language}` | The audio overview file (`audio/mpeg` or `audio/wav`). 404 until the overview has been generated. |
+
+A cached item is free and not rate limited. A cache miss is rate limited, counts against the daily AI budget and
+can return `422` (lesson has no text), `429`, `502` (too few verified items) or `503` (busy or daily limit).

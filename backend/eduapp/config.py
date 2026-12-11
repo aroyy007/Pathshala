@@ -20,3 +20,6 @@ GEMINI_TTS_MODEL = os.getenv('GEMINI_TTS_MODEL', 'gemini-3.8-flash-lite-tts')
 PUBLIC_HOSTS = [h.strip().lower() for h in os.getenv('PUBLIC_HOSTS', '').split(',') if h.strip()]
 TRUST_PROXY = os.getenv('TRUST_PROXY') == '1'  # read the client IP from X-Forwarded-For (only behind a trusted proxy)
 AI_DAILY_BUDGET = int(os.getenv('AI_DAILY_BUDGET', '3000'))  # fresh model calls (chat + study material) per UTC day
+IP_RATE_LIMIT_PER_MINUTE = int(
+    os.getenv('IP_RATE_LIMIT_PER_MINUTE', '30')
+)  # per visitor address; raise it behind a shared front proxy

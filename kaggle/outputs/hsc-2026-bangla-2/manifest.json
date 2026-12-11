@@ -1,0 +1,45 @@
+{
+  "version": "e2891c961c25e733529a",
+  "book_id": "hsc-2026-bangla-2",
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "source_sha256": "4e4eac10974df21d2031e1b07687a007faf495dcbfbe30188828715f79305dec",
+  "pipeline": "kaggle-paddle-vl-clean-sentence-overlap-v5",
+  "ocr_pipeline": "kaggle-paddle-vl-clean-sentence-overlap-v3",
+  "settings": {
+    "dpi": 250,
+    "ocr_workers": 1,
+    "embed_batch_size": 16,
+    "max_tokens": 350,
+    "overlap_tokens": 50,
+    "minimum_bengali_chars": 20,
+    "minimum_text_chars": 60
+  },
+  "pages": 352,
+  "usable_pages": 344,
+  "review_pages": [
+    9,
+    35,
+    71,
+    82,
+    125,
+    126,
+    137,
+    184
+  ],
+  "excluded_pages": {
+    "35": "replacement_characters_with_junk",
+    "71": "latex_or_table_markup",
+    "82": "latex_or_table_markup",
+    "125": "replacement_characters_with_junk",
+    "126": "replacement_characters_with_junk",
+    "137": "replacement_characters_with_junk",
+    "184": "replacement_characters_with_junk"
+  },
+  "corrections": {
+    "word_fixes_applied": 79,
+    "overridden_pages": []
+  },
+  "chunks": 2642,
+  "dimensions": 1024,
+  "manual_review_complete": false
+}
