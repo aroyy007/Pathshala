@@ -128,6 +128,8 @@ OCR and embedding need a GPU, so they run on Kaggle (free tier works). Follow [k
 
 The importer validates hashes, vector shapes, page mappings and duplicate IDs. `--activate-unreviewed` is for development: a production index should pass the OCR review gate first.
 
+To skip the GPU run entirely, the finished OCR checkpoints and v5 indexes are archived in [kaggle/archive](kaggle/archive/README.md).
+
 ### Pre-generate study material
 
 Students should not wait for a model. Build the cache ahead of time:
@@ -206,7 +208,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first. **Never commit** PDFs, OCR dumps,
 
 ## Source rights
 
-The code is MIT licensed ([LICENSE](LICENSE)). The licence does **not** cover the textbooks, their OCR text, embeddings, or material generated from them: those come from NCTB publications. Check the rights for any source before you publish a corpus or run a public service. Do not add commercial exam guides to the index. Generated questions and answers are AI-written practice material, not official solutions.
+The code is MIT licensed ([LICENSE](LICENSE)). The licence does **not** cover the textbooks, their OCR text, embeddings, or material generated from them: those come from NCTB publications. Check the rights for any source before you publish a corpus or run a public service. The OCR checkpoints and indexes in `kaggle/archive/` are NCTB-derived; check NCTB terms before reusing them. Do not add commercial exam guides to the index. Generated questions and answers are AI-written practice material, not official solutions.
 
 ## Credits
 

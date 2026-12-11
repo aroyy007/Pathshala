@@ -36,7 +36,7 @@ Use a short branch name such as `feat/banglish-retrieval`, `fix/citation-validat
 
 Every pull request should state what changed and why, which commands were run and their result, whether API or schema behavior changed, whether private corpus data or secrets are involved, and what remains intentionally out of scope.
 
-Do not claim tests or builds pass without fresh command output. Do not upload PDFs, OCR dumps, indexes, model caches, `.env` files, or provider credentials.
+Do not claim tests or builds pass without fresh command output. Do not upload new PDFs, OCR dumps, indexes, model caches, `.env` files, or provider credentials. The only corpus files in the repository are the maintainer-approved archives in `kaggle/archive/`.
 
 ## Study Studio changes
 
