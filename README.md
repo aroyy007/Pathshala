@@ -85,25 +85,7 @@ Pick a lesson and generate material from that lesson's whole text. Each item mus
 
 ## How it works
 
-```mermaid
-flowchart LR
-    PDF[NCTB textbook PDFs] --> OCR[OCR: PaddleOCR-VL + Tesseract fallback]
-    OCR --> IDX[Chunk, clean, embed: Qwen3-Embedding]
-    IDX --> STORE[(Immutable index: vectors + chunks + pages)]
-
-    Q[Student question] --> R[Hybrid retrieval: dense + BM25 + RRF]
-    STORE --> R
-    R --> G[Gemini answers from passages only]
-    G --> V{Every quote verbatim in the passage?}
-    V -- yes --> A[Answer with page links]
-    V -- no --> X[Retry once, else refuse]
-
-    L[Lesson map] --> S[Study Studio: whole lesson text]
-    STORE --> S
-    S --> GS[Gemini structured JSON]
-    GS --> VS{Per-item quote check}
-    VS --> C[(SQLite cache)]
-```
+<p align="center"><img src="docs/assets/architecture.svg" alt="Pathshala architecture: offline OCR and embedding build an immutable index; the API retrieves passages, Gemini answers, and every quote is verified before it is shown" width="100%"></p>
 
 **The trust rule:** the model never gets to cite from memory. A quote that is not found, character for character (whitespace and quote-mark style aside), in the passage it names is rejected. Items that fail are dropped, and a lesson that cannot yield enough verified items returns an error instead of weak material.
 
