@@ -18,10 +18,6 @@ Ask in Bangla, English or Banglish. Get answers that point to the exact textbook
 
 </div>
 
-<br>
-
-<img src="docs/assets/landing.png" alt="Pathshala landing page" width="100%">
-
 ## Why Pathshala
 
 A student with a Bangla textbook usually has two choices: search the PDF by hand, or ask a general chatbot that may invent a page number. Pathshala does neither. Every answer and every generated study item is built **only from the four NCTB textbooks** and carries a **verbatim quote and PDF page** that the server checks before showing it. If the book does not say it, Pathshala says so.
@@ -152,17 +148,6 @@ python backend/scripts/evaluate.py evals/golden_hsc_draft.jsonl --compare artifa
 
 On the current draft sets (25 SSC and 36 HSC questions), the page is in the top five for roughly 89 to 92 percent of questions. These sets are small and unreviewed; treat the numbers as a regression check, not a benchmark.
 
-## Deploy
-
-The web app and the API are one container: FastAPI serves the built React app.
-
-| Target | Guide |
-| --- | --- |
-| Railway (paid, easiest) | [docs/RAILWAY.md](docs/RAILWAY.md) |
-| Free VM (Oracle Cloud Always Free) with Docker Compose + Caddy | [docs/ORACLE.md](docs/ORACLE.md) |
-| Web app on **Vercel**, API elsewhere | [docs/VERCEL.md](docs/VERCEL.md) |
-
-The API needs about 3 to 4 GB of RAM because the query-embedding model runs inside it, and a persistent disk for SQLite and the indexes, so it cannot run on serverless platforms.
 
 ## Project layout
 

@@ -1,0 +1,17 @@
+{
+  "pages": 219,
+  "usable_pages": 215,
+  "review_pages": [
+    43,
+    44,
+    46,
+    47
+  ],
+  "excluded_pages": {
+    "43": "replacement_characters_with_junk",
+    "44": "latex_or_table_markup",
+    "46": "latex_or_table_markup",
+    "47": "replacement_characters_with_junk"
+  },
+  "manual_review_complete": false
+}
