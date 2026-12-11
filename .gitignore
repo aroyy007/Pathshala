@@ -26,3 +26,7 @@ test-results/
 
 # Lipighor font: licence forbids redistributing the .ttf and needs written permission for web use
 frontend/public/fonts/
+
+!.env.prod.example
+seed/
+seed.tar.gz

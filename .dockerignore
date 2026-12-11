@@ -17,3 +17,5 @@ research
 evals
 docs
 kaggle/*.py
+seed
+seed.tar.gz
