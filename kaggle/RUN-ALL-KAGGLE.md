@@ -285,7 +285,7 @@ display(FileLink(str(archive)))
 Download the final ZIP privately and import it from the repository root:
 
 ```bash
-.venv/bin/python scripts/import_kaggle_indexes.py \
+.venv/bin/python backend/scripts/import_kaggle_indexes.py \
   /absolute/path/pathshala-indexes.zip
 ```
 

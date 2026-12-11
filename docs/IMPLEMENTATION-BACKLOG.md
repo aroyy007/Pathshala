@@ -66,7 +66,7 @@ Verification: follow-up references resolve when unambiguous, unclear references 
 
 ## 7. Build the reading interface
 
-Create `apps/web/src/features/chat/`, `features/evidence/`, and `features/settings/`. Use the PRD's layout and language-safe typography; confirm final colors and type rendering in-browser.
+Create `frontend/src/features/chat/`, `features/evidence/`, and `features/settings/`. Use the PRD's layout and language-safe typography; confirm final colors and type rendering in-browser.
 
 Verification: submit by keyboard, switch answer language, inspect a citation, return focus after closing evidence, retry an error without duplicate messages, reset a session, use a narrow mobile viewport, and read at 200% zoom. Confirm glyphs and line-height with the actual Bengali strings. Add Playwright tests for these user-visible flows.
 
@@ -95,8 +95,8 @@ python scripts/ingest.py --config configs/corpus.yaml
 python scripts/evaluate.py --split validation --config configs/pipeline.yaml
 python scripts/evaluate.py --split test --config configs/release.yaml
 pytest
-npm --prefix apps/web run build
-npm --prefix apps/web run test:e2e
+npm --prefix frontend run build
+npm --prefix frontend run test:e2e
 ```
 
 The final test command is run only after validation-based selection freezes the release configuration. Do not claim these commands work before they exist and pass. Public submission is a later action, after the local deliverable is complete and the user authorizes publication.

@@ -23,3 +23,6 @@ artifacts/
 playwright-report/
 test-results/
 .DS_Store
+
+# Lipighor font: licence forbids redistributing the .ttf and needs written permission for web use
+frontend/public/fonts/

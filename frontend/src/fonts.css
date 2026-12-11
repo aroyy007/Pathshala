@@ -1,0 +1,4 @@
+/* Li Jashir Abhyuday (lipighor.com). Bengali glyphs only; Latin text keeps Geist. The .ttf files are not in git
+   (licence forbids redistribution); if they are missing the browser falls back to Noto Sans Bengali. */
+@font-face { font-family: 'Jashir Abhyuday'; src: url('/fonts/jashir-abhyuday.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+0980-09FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Jashir Abhyuday'; src: url('/fonts/jashir-abhyuday-italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; unicode-range: U+0980-09FF, U+200C-200D, U+25CC; }

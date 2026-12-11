@@ -4,10 +4,10 @@
 
 | Path | Owns | Generated/private content |
 | --- | --- | --- |
-| `apps/web/` | Student-facing React client | `dist/`, `node_modules/` ignored |
+| `frontend/` | Student-facing React client | `dist/`, `node_modules/` ignored |
 | `backend/eduapp/` | API and application domain modules | Runtime SQLite is under `data/` |
 | `backend/tests/` | Fast, deterministic backend tests | No private book text in fixtures |
-| `scripts/` | Local corpus and evaluation commands | Outputs belong under ignored `data/` or `artifacts/` |
+| `backend/scripts/` | Local corpus and evaluation commands | Outputs belong under ignored `data/` or `artifacts/` |
 | `kaggle/` | Reproducible GPU indexing notebook assets | Kaggle outputs contain private source material |
 | `docs/` | Product, engineering, operations, and decisions | Do not embed secrets or protected source text |
 | `research/` | Research and skill provenance | Keep only review metadata and licenses |

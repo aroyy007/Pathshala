@@ -52,14 +52,14 @@ Replace `REPOSITORY_DATASET` with the attached repository dataset directory show
 
 For a T4 GPU, start with batch size 32. Reduce it to 16 or 8 after a CUDA out-of-memory error. Increasing OCR workers above the Kaggle CPU allocation usually makes the run slower.
 
-The current builder uses clean sentence overlap (`kaggle-paddle-vl-clean-sentence-overlap-v3`). To repair an archive produced by an older builder, keep the existing OCR checkpoint directories, replace `build_indexes.py` with the current version, and rerun only the index stage for the relevant group. This reuses OCR and regenerates chunks/vectors with a new immutable pipeline version.
+The current builder uses clean sentence overlap. OCR checkpoints stay on `kaggle-paddle-vl-clean-sentence-overlap-v3` (so saved pages remain valid), while the index/chunk view is `...-v4`: it keeps the Bengali danda (the old `v3` index stripped every `।` because the foreign-script filter covered the Devanagari block), applies exact-word fixes for known PaddleOCR conjunct misreads (`কিষ্ট`→`কিন্তু`, `ত্রিয়া`→`ক্রিয়া`, ...) and excludes pages that are mostly junk (LaTeX/table hallucinations, replacement characters). Excluded pages are listed in `manifest.json` under `excluded_pages` and count as `review_pages`, so `usable_pages` is accurate. Raw OCR text in the checkpoints is never modified, so re-indexing needs no OCR. To repair an archive produced by an older builder, keep the existing OCR checkpoint directories, replace `build_indexes.py` with the current version, and rerun only the index stage for the relevant group. This reuses OCR and regenerates chunks/vectors with a new immutable pipeline version.
 
 ## Download and import
 
 Download `/kaggle/working/pathshala-indexes.zip` from Notebook Output. Keep the ZIP private because it includes the source PDFs and OCR text. Place it anywhere locally and validate/import it with:
 
 ```bash
-.venv/bin/python scripts/import_kaggle_indexes.py /absolute/path/pathshala-indexes.zip
+.venv/bin/python backend/scripts/import_kaggle_indexes.py /absolute/path/pathshala-indexes.zip
 ```
 
 The importer validates paths, sizes, source hashes, manifests, vector shapes, finite values, chunk IDs and page mappings. It refuses to activate unreviewed output and refuses to overwrite an existing book directory. For development after you have inspected the OCR samples, explicitly use `--activate-unreviewed`; this flag does not change the manifest's review status.
@@ -85,3 +85,22 @@ indexes/
         ├── source.pdf
         └── vectors.npy
 ```
+
+## Optional: verify OCR against the page image with Gemini
+
+The word-fix table in `build_indexes.py` only covers misreads we have already seen. `backend/scripts/verify_ocr_gemini.py` finds more by sending the page image plus the OCR text to Gemini and asking only for whole words that disagree with the image. Nothing is applied automatically:
+
+```bash
+export GEMINI_API_KEY=...                       # never in a notebook cell or the repo
+python backend/scripts/verify_ocr_gemini.py scan --ocr-dir ocr --pdf-dir pdfs --dry-run   # see which pages would be sent
+python backend/scripts/verify_ocr_gemini.py scan --ocr-dir ocr --pdf-dir pdfs             # worst pages first; add --all for every page
+python backend/scripts/verify_ocr_gemini.py transcribe --ocr-dir ocr --pdf-dir pdfs       # vision transcription of excluded/junk pages
+python backend/scripts/verify_ocr_gemini.py approve --auto                                # approve consistent multi-page fixes
+python backend/scripts/verify_ocr_gemini.py review                                        # then edit kaggle/ocr_corrections.json by hand
+```
+
+- `ocr` is a folder of `{book_id}/NNNN.json` checkpoints (unzip `ssc-ocr-checkpoints.zip`); `pdfs` holds the source PDFs.
+- Proposals are dropped unless the `ocr` word is on the page, both sides are single Bengali words, and the edit distance is small (a rewrite is rejected). Rejections are counted in `filtered_out`.
+- `ocr_corrections.json` entries are `pending` until you set `"status": "approved"`. `build_indexes.py` loads only approved entries (sibling file, or `--corrections PATH`; the notebooks copy an attached `ocr_corrections.json`). Page text keeps the raw OCR in `ocr_text` and the manifest records `corrections.word_fixes_applied` and `overridden_pages`.
+- Check a sample yourself first: write the correct text for ~20 pages by hand and compare character error rate before and after. A vision model also makes conjunct mistakes, so treat approval as a human decision.
+- Page images and OCR text are sent to the Gemini API. Set `GEMINI_VERIFY_MODEL` or `--model` to choose the model (default `gemini-2.5-flash`).

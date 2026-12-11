@@ -42,7 +42,8 @@ BOOK_GROUPS = {
 }
 MODEL_ID = "Qwen/Qwen3-Embedding-0.6B"
 PADDLE_OCR_VERSION = "v1.6"
-PIPELINE_VERSION = "kaggle-paddle-vl-clean-sentence-overlap-v3"
+PIPELINE_VERSION = "kaggle-paddle-vl-clean-sentence-overlap-v3"  # OCR checkpoint version: do not bump, it would invalidate saved pages
+INDEX_PIPELINE_VERSION = "kaggle-paddle-vl-clean-sentence-overlap-v5"  # chunk/index view: danda kept, conjunct fixes, junk pages gated, lesson title in search_text
 INPUT_ROOT = Path("/kaggle/input")
 WORK_ROOT = Path("/kaggle/working/pathshala-build")
 OUTPUT_ROOT = Path("/kaggle/working/pathshala-indexes")
@@ -135,10 +136,151 @@ def normalize(text: str) -> str:
 
 LATEX_BLOCK = re.compile(r"\$\$.*?\$\$|\\\[.*?\\\]|\\begin\{[^}]+\}.*?\\end\{[^}]+\}", re.S)
 FOREIGN_SCRIPT = re.compile(
-    r"[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0c80-\u0cff"
+    r"[\u0900-\u0963\u0966-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0c80-\u0cff"
     r"\u0d00-\u0d7f\u0e00-\u0e7f\u0f00-\u0fff\u1100-\u11ff"
     r"\u1200-\u137f\u3040-\u30ff\u3400-\u9fff\U0001f000-\U0001ffff]"
 )
+
+
+# PaddleOCR-VL systematically misreads some Bengali conjuncts. These are exact, evidence-based word
+# fixes applied to the retrieval view only (the page checkpoint keeps the raw OCR text). A blanket
+# "ষ্ক -> ক্ষ" rule is deliberately NOT used: আবিষ্কার, পরিষ্কার, মস্তিষ্ক, নিষ্ক্রিয় are correct.
+CONJUNCT_FIXES = [
+    (re.compile(r"(?<![\u0980-\u09ff])কিষ্ট(?![\u0980-\u09ff])"), "কিন্তু"),
+    (re.compile(r"(?<![\u0980-\u09ff])কিষ্কু(?![\u0980-\u09ff])"), "কিন্তু"),
+    (re.compile(r"(?<![\u0980-\u09ff])তীষ্ক"), "তীক্ষ্ণ"),
+    (re.compile(r"(?<![\u0980-\u09ff])শৌষ্য"), "শৌর্য"),
+    (re.compile(r"(?<![\u0980-\u09ff])তিত্তিকা"), "তিতিক্ষা"),
+    (re.compile(r"(?<![\u0980-\u09ff])ত্রিয়া"), "ক্রিয়া"),
+    (re.compile(r"(?<![\u0980-\u09ff])প্রতিত্রিয়া"), "প্রতিক্রিয়া"),
+]
+
+
+def fix_conjuncts(text: str) -> str:
+    for pattern, replacement in CONJUNCT_FIXES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+LATEX_TOKEN = re.compile(r"\\(?:begin|end|mathrm|mathbf|text|quad|underline|array|aligned)\b|\\\[|\\\]")
+
+
+def retrieval_exclusion(text: str) -> str | None:
+    """Return a reason when a page's OCR is too corrupted to retrieve from, else None.
+
+    Genuine Bengali pages only carry a handful of stray foreign glyphs. Pages where the VLM
+    hallucinated Tibetan/CJK/Telugu characters or LaTeX table markup (for example sandhi tables)
+    would otherwise inject junk passages that can be cited as evidence.
+    """
+    foreign = len(FOREIGN_SCRIPT.findall(text))
+    latex = len(LATEX_TOKEN.findall(text))
+    if "�" in text and (foreign >= 20 or latex >= 5):
+        return "replacement_characters_with_junk"
+    if latex >= 20:
+        return "latex_or_table_markup"
+    # Stray glyphs from decorative art are simply stripped by clean_chunk_text. Only drop a page when
+    # most of it was junk, so real Bengali content on mixed pages stays searchable.
+    removed = len(text) - len(clean_chunk_text(text))
+    if removed >= 400 and removed > len(text) * 0.5:
+        return "mostly_junk"
+    return None
+
+
+CORRECTIONS_FILE = Path(__file__).resolve().with_name("ocr_corrections.json")
+LESSONS_FILE = Path(__file__).resolve().with_name("lessons.json")
+
+
+def load_lessons(path: Path | None = None) -> dict[str, list[dict]]:
+    """Lesson start pages per book (from each book's printed contents page); {} when the file is absent."""
+    path = path or LESSONS_FILE
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        book_id: sorted(items, key=lambda item: item["pdf_page"])
+        for book_id, items in data.items()
+        if book_id in BOOKS
+    }
+
+
+def lesson_for_page(lessons: list[dict], page: int) -> dict | None:
+    """The lesson a PDF page belongs to: the last one starting on or before it."""
+    current = None
+    for lesson in lessons:
+        if lesson["pdf_page"] > page:
+            break
+        current = lesson
+    return current
+_BN = "\u0980-\u09ff"
+
+
+def load_corrections(path: Path | None) -> dict:
+    """Load human-approved corrections produced by backend/scripts/verify_ocr_gemini.py.
+
+    Only entries with status == "approved" are used, so nothing from a model is applied silently.
+    """
+    result = {"words": {}, "scoped": {}, "overrides": {}}
+    if path is None or not Path(path).is_file():
+        return result
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    for entry in data.get("word_corrections", []):
+        if entry.get("status") != "approved" or not entry.get("ocr") or not entry.get("image"):
+            continue
+        if entry.get("scope") == "page" and entry.get("pages"):
+            for key in entry["pages"]:
+                result["scoped"].setdefault(key, []).append((entry["ocr"], entry["image"]))
+        else:
+            result["words"][entry["ocr"]] = entry["image"]
+    for entry in data.get("page_overrides", []):
+        if entry.get("status") == "approved" and entry.get("text") and entry.get("page_key"):
+            result["overrides"][entry["page_key"]] = entry["text"]
+    return result
+
+
+def _replace_word(text: str, old: str, new: str) -> tuple[str, int]:
+    return re.subn(rf"(?<![{_BN}]){re.escape(old)}(?![{_BN}])", new, text)
+
+
+def apply_corrections(pages: list[dict], book_id: str, corrections: dict) -> list[dict]:
+    """Return pages with approved word fixes / vision overrides applied. Input records are not mutated."""
+    if not (corrections["words"] or corrections["scoped"] or corrections["overrides"]):
+        return pages
+    out = []
+    for page in pages:
+        key = f"{book_id}:{page['page']}"
+        if key in corrections["overrides"]:
+            out.append(
+                {
+                    **page,
+                    "ocr_text": page["text"],
+                    "text": normalize(corrections["overrides"][key]),
+                    "status": "ok",
+                    "override": "gemini-vision-transcription",
+                    "corrections_applied": 0,
+                }
+            )
+            continue
+        text, count = page["text"], 0
+        for old, new in corrections["scoped"].get(key, []):
+            text, n = _replace_word(text, old, new)
+            count += n
+        for old, new in corrections["words"].items():
+            text, n = _replace_word(text, old, new)
+            count += n
+        out.append({**page, "ocr_text": page["text"], "text": text, "corrections_applied": count} if count else page)
+    return out
+
+
+def apply_retrieval_gate(pages: list[dict]) -> list[dict]:
+    """Mark unusable pages as `review` in memory (checkpoints on disk are untouched)."""
+    gated = []
+    for page in pages:
+        reason = retrieval_exclusion(page["text"]) if page["status"] == "ok" else None
+        if reason:
+            page = {**page, "status": "review", "exclusion_reason": reason}
+        page["quality_flags"] = quality_flags(page["text"])
+        gated.append(page)
+    return gated
 
 
 def clean_chunk_text(text: str) -> str:
@@ -148,6 +290,7 @@ def clean_chunk_text(text: str) -> str:
     prevents Paddle's table markup and stray foreign glyphs from entering the
     semantic index while preserving Bengali, ASCII, punctuation and digits.
     """
+    text = fix_conjuncts(text)
     text = LATEX_BLOCK.sub(" ", text)
     text = text.replace("�", "")
     text = FOREIGN_SCRIPT.sub(" ", text)
@@ -371,13 +514,16 @@ def chunk_pages(
     pages: list[dict],
     tokenizer,
     settings: Settings,
+    lessons: list[dict] | None = None,
 ) -> list[dict]:
     chunks = []
     book = BOOKS[book_id]
+    lessons = lessons or []
     for page in pages:
         if page["status"] != "ok":
             continue
         cleaned = clean_chunk_text(page["text"])
+        lesson = lesson_for_page(lessons, page["page"])
         units = [
             value.strip()
             for value in re.split(r"(?<=[।!?])\s+|\n\s*\n", cleaned)
@@ -389,7 +535,7 @@ def chunk_pages(
             unit_ids = tokenizer.encode(unit, add_special_tokens=False)
             if window and sum(len(ids) for _, ids in window) + len(unit_ids) > settings.max_tokens:
                 decoded = normalize(" ".join(text for text, _ in window))
-                add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
+                add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded, lesson)
                 window_index += 1
                 overlap: list[tuple[str, list[int]]] = []
                 overlap_size = 0
@@ -403,7 +549,7 @@ def chunk_pages(
                 part = unit_ids[start : start + settings.max_tokens]
                 if window and sum(len(ids) for _, ids in window) + len(part) > settings.max_tokens:
                     decoded = normalize(" ".join(text for text, _ in window))
-                    add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
+                    add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded, lesson)
                     window_index += 1
                     window = []
                 part_text = clean_chunk_text(tokenizer.decode(part, skip_special_tokens=True))
@@ -411,17 +557,21 @@ def chunk_pages(
                     window.append((part_text, part))
         if window:
             decoded = normalize(" ".join(text for text, _ in window))
-            add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded)
+            add_chunk(chunks, book_id, book, source_hash, page["page"], window_index, decoded, lesson)
     return chunks
 
 
-def add_chunk(chunks, book_id, book, source_hash, page, position, text):
+def add_chunk(chunks, book_id, book, source_hash, page, position, text, lesson=None):
     if len(text) < 20:
         return
     chunk_id = hashlib.sha256(
         f"{source_hash}:{page}:{position}:{text}".encode()
     ).hexdigest()[:24]
     context = f'{book["level"]} Bangla Paper {book["paper"]} | {book["title"]}'
+    if lesson:
+        # Lesson title + author go into search_text only (never the displayed text) so a passage
+        # that says "the girl" still matches a question about the lesson's characters.
+        context += f' | {lesson["section"]}: {lesson["title"]} ({lesson["author"]})'
     chunks.append(
         {
             "id": chunk_id,
@@ -451,10 +601,13 @@ def write_index(book_id, pdf_path, source_hash, pages, chunks, vectors, settings
         json.dumps(pages, ensure_ascii=False, sort_keys=True).encode()
     ).hexdigest()
     version = hashlib.sha256(
-        f"{source_hash}:{page_hash}:{MODEL_ID}:{PIPELINE_VERSION}".encode()
+        f"{source_hash}:{page_hash}:{MODEL_ID}:{INDEX_PIPELINE_VERSION}".encode()
     ).hexdigest()[:20]
     base = OUTPUT_ROOT / "indexes" / book_id
     destination = base / version
+    for stale in base.glob("*/"):
+        if stale.is_dir() and stale.name != version:
+            shutil.rmtree(stale)  # older builder versions of this book are superseded
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "pages.json").write_text(json.dumps(pages, ensure_ascii=False))
     (destination / "chunks.json").write_text(json.dumps(chunks, ensure_ascii=False))
@@ -466,11 +619,19 @@ def write_index(book_id, pdf_path, source_hash, pages, chunks, vectors, settings
         "book_id": book_id,
         "model": MODEL_ID,
         "source_sha256": source_hash,
-        "pipeline": PIPELINE_VERSION,
+        "pipeline": INDEX_PIPELINE_VERSION,
+        "ocr_pipeline": PIPELINE_VERSION,
         "settings": asdict(settings),
         "pages": len(pages),
         "usable_pages": usable,
         "review_pages": [page["page"] for page in pages if page["status"] != "ok"],
+        "excluded_pages": {
+            str(page["page"]): page["exclusion_reason"] for page in pages if page.get("exclusion_reason")
+        },
+        "corrections": {
+            "word_fixes_applied": sum(page.get("corrections_applied", 0) for page in pages),
+            "overridden_pages": [page["page"] for page in pages if page.get("override")],
+        },
         "chunks": len(chunks),
         "dimensions": int(vectors.shape[1]),
         "created_unix": int(time.time()),
@@ -483,6 +644,7 @@ def write_index(book_id, pdf_path, source_hash, pages, chunks, vectors, settings
                 "pages": len(pages),
                 "usable_pages": usable,
                 "review_pages": manifest["review_pages"],
+                "excluded_pages": manifest["excluded_pages"],
                 "manual_review_complete": False,
             },
             indent=2,
@@ -559,7 +721,20 @@ def main():
         default="all",
         help="Use ocr and index separately when Paddle and PyTorch need isolated environments",
     )
+    parser.add_argument(
+        "--corrections",
+        type=Path,
+        default=CORRECTIONS_FILE,
+        help="Approved OCR corrections JSON (from backend/scripts/verify_ocr_gemini.py). Missing file = no corrections.",
+    )
     args = parser.parse_args()
+    corrections = load_corrections(args.corrections)
+    if any(corrections.values()):
+        print(
+            f"Corrections: {len(corrections['words'])} global words, "
+            f"{sum(len(v) for v in corrections['scoped'].values())} page-scoped, "
+            f"{len(corrections['overrides'])} page overrides from {args.corrections}"
+        )
     global DEADLINE
     if args.time_budget_minutes > 0 and args.stage != "index":
         DEADLINE = time.monotonic() + args.time_budget_minutes * 60
@@ -612,6 +787,15 @@ def main():
         usable = sum(page["status"] == "ok" for page in pages)
         if usable < max(1, int(len(pages) * 0.5)):
             raise RuntimeError(f"{book_id}: only {usable}/{len(pages)} usable pages")
+        if args.stage != "ocr":
+            pages = apply_corrections(pages, book_id, corrections)
+            fixed = sum(p.get("corrections_applied", 0) for p in pages)
+            overridden = [p["page"] for p in pages if p.get("override")]
+            if fixed or overridden:
+                print(f"{book_id}: {fixed} approved word corrections applied; overridden pages: {overridden}")
+            pages = apply_retrieval_gate(pages)
+            gated = [(p["page"], p["exclusion_reason"]) for p in pages if p.get("exclusion_reason")]
+            print(f"{book_id}: {len(gated)} pages excluded from retrieval: {gated}")
         extracted.append((book_id, source_hash, pages))
 
     primary_ocr.close()
@@ -631,7 +815,9 @@ def main():
     model.max_seq_length = 512
     manifests = []
     for book_id, source_hash, pages in extracted:
-        chunks = chunk_pages(book_id, source_hash, pages, model.tokenizer, settings)
+        chunks = chunk_pages(
+            book_id, source_hash, pages, model.tokenizer, settings, lessons=load_lessons().get(book_id)
+        )
         vectors = embed_chunks(model, chunks, settings)
         manifests.append(
             write_index(book_id, pdfs[book_id], source_hash, pages, chunks, vectors, settings)

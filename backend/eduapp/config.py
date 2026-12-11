@@ -1,19 +1,22 @@
-from pathlib import Path
+"""Process-wide settings read from the environment (and an optional .env file)."""
+
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
+
 ROOT = Path(__file__).resolve().parents[2]
 if os.getenv('EDUAPP_SKIP_DOTENV') != '1':
- load_dotenv(ROOT / '.env')
+    load_dotenv(ROOT / '.env')
 DATA = Path(os.getenv('EDUAPP_DATA_DIR', str(ROOT / 'data')))
 DATA.mkdir(parents=True, exist_ok=True)
 MODEL = os.getenv('EMBEDDING_MODEL', 'Qwen/Qwen3-Embedding-0.6B')
-GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
-BOOKS = [
- {'id':'ssc-2026-bangla-1','level':'SSC','paper':1,'title':'বাংলা সাহিত্য','subtitle':'Bangla · First paper','color':'blue','description':'গল্প, কবিতা আর সাহিত্যের জগৎ।','source_note':'NCTB textbook mirror. Exam-edition alignment pending verification.'},
- {'id':'ssc-2026-bangla-2','level':'SSC','paper':2,'title':'বাংলা ব্যাকরণ','subtitle':'Bangla · Second paper','color':'green','description':'ভাষার নিয়ম, ব্যাকরণ ও নির্মিতি।','source_note':'NCTB textbook mirror. Exam-edition alignment pending verification.'},
- {'id':'hsc-2026-bangla-1','level':'HSC','paper':1,'title':'সাহিত্যপাঠ','subtitle':'Bangla · First paper','color':'purple','description':'সাহিত্যের গভীরে, নতুন ভাবনায়।','source_note':'NCTB textbook mirror. Supplementary volume is outside this four-book collection.'},
- {'id':'hsc-2026-bangla-2','level':'HSC','paper':2,'title':'বাংলা দ্বিতীয় পত্র','subtitle':'Bangla · Second paper','color':'orange','description':'শুদ্ধ ভাষা, সুন্দর প্রকাশ।','source_note':'Bangladesh Open University textbook. General-board HSC26 syllabus equivalence is not verified.'},
-]
-
-def book_by_id(book_id):
- return next((b for b in BOOKS if b['id']==book_id), None)
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')  # study material (batch, cached)
+GEMINI_CHAT_MODEL = os.getenv(
+    'GEMINI_CHAT_MODEL', 'gemini-3.5-flash'
+)  # live chat answers: stronger, less over-cautious
+GEMINI_TTS_MODEL = os.getenv('GEMINI_TTS_MODEL', 'gemini-3.8-flash-lite-tts')
+# Public deployment: comma separated host names the site is served from (e.g. pathshala.up.railway.app).
+PUBLIC_HOSTS = [h.strip().lower() for h in os.getenv('PUBLIC_HOSTS', '').split(',') if h.strip()]
+TRUST_PROXY = os.getenv('TRUST_PROXY') == '1'  # read the client IP from X-Forwarded-For (only behind a trusted proxy)
+AI_DAILY_BUDGET = int(os.getenv('AI_DAILY_BUDGET', '3000'))  # fresh model calls (chat + study material) per UTC day
